@@ -2,6 +2,9 @@
 <!-- saved from url=(0038)https://yaman-copy-ef5c75.netlify.app/ -->
 <html lang="ar" dir="rtl"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
+<!-- This site is hosted on Netlify. Anyone can build and deploy a site
+     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=3cd05777-b2e6-44b8-b1cc-22a8dcfc5e0f
+     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>أداة تجهيز المستمسكات للطباعة</title>
 <link rel="preconnect" href="https://fonts.googleapis.com/">
@@ -228,37 +231,6 @@
   .cropper-wrap{position:relative; display:inline-block; user-select:none; touch-action:none;}
   .cropper-wrap img{display:block; border-radius:4px;}
   .cropper-svg{position:absolute; inset:0; pointer-events:none;}
-  .cropper-loupe{
-    position:fixed;
-    width:132px;
-    height:132px;
-    border-radius:50%;
-    border:3px solid var(--accent);
-    box-shadow:0 8px 24px rgba(15,23,42,.32), inset 0 0 0 2px rgba(255,255,255,.85);
-    pointer-events:none;
-    z-index:100005;
-    display:none;
-    background:#fff;
-    overflow:hidden;
-    transform:translate(-50%, calc(-100% - 22px));
-  }
-  .cropper-loupe::before{
-    content:"";
-    position:absolute;
-    inset:50% auto auto 50%;
-    width:14px;
-    height:14px;
-    margin:-7px 0 0 -7px;
-    border:1.5px solid rgba(22,35,61,.75);
-    border-radius:50%;
-    box-shadow:0 0 0 1px rgba(255,255,255,.85);
-    z-index:2;
-  }
-  .cropper-loupe canvas{
-    width:100%;
-    height:100%;
-    display:block;
-  }
   .handle{
     position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px;
     border-radius:50%; background:rgba(15,110,99,.18);
@@ -572,6 +544,7 @@ let bgRemovalReady = null;
        المبايل <-> الكمبيوتر: أي إضافة/حذف/قص/تدوير/تسمية/ترتيب ينعكس عالجهاز الثاني.
    ============================================================ */
 
+// ⬇️⬇️ حط هنا إعدادات مشروع Firebase الخاص بيك (Project settings → Your apps → Web app) ⬇️⬇️
 const FIREBASE_CONFIG = {
   apiKey:      "AIzaSyCkhyps5hiciZorZZNBUTUEi_alTWZJqrI",
   authDomain:  "yamano-3e62a.firebaseapp.com",
@@ -579,8 +552,9 @@ const FIREBASE_CONFIG = {
   projectId:   "yamano-3e62a",
   appId:       "1:142608505766:web:b56b7a9a60e064d3d28d67"
 };
+// ⬆️⬆️ ------------------------------------------------------------------------------- ⬆️⬆️
 
-const SYNC_MAX_AGE_MS = 24*60*60*1000;
+const SYNC_MAX_AGE_MS = 24*60*60*1000; // الجلسة اللي أقدم من 24 ساعة تنمسح تلقائياً عند الانضمام لها
 const sync = {
   db:null, code:null, ready:false, applying:false, inited:false,
   clientId: Math.random().toString(36).slice(2,10),
@@ -609,6 +583,7 @@ function fileToPending(file){
   });
 }
 
+// المساحات الأربعة لكل مستمسك: وجه/ظهر (مقصوص) + وجه/ظهر (قبل القص)
 const SYNC_SLOTS = [
   {side:'front', k:'f',  pend:false},
   {side:'back',  k:'b',  pend:false},
@@ -654,6 +629,7 @@ function setSyncStatus(kind, text){
   document.getElementById('syncLabel').textContent = text;
 }
 
+/* ---------- تحويل / ضغط الصور ---------- */
 function dataURLToObj(dataURL, hash){
   return new Promise((resolve)=>{
     const img = new Image();
@@ -676,6 +652,7 @@ function shrinkForSync(o){
   return c.toDataURL('image/jpeg',0.9);
 }
 
+/* ---------- رفع حالة هذا الجهاز (يرفع فقط اللي تغيّر منه) ---------- */
 const SYNC_FIELDS = ['n','f','b','pf','pb'];
 function localSnapshot(){
   const docs = {}, order = [];
@@ -725,6 +702,7 @@ async function pushState(){
         }
       }
     }
+    // نكتب بالقاعدة فقط الحقول اللي تغيّرت عن آخر حالة متفق عليها (حتى ما نمسح تعديلات الجهاز الثاني)
     const B = sync.base || emptySnap(), upd = {};
     for(const id of snap.order){
       const l = snap.docs[id], b = B.docs[id];
@@ -755,10 +733,13 @@ async function pushState(){
   }
 }
 
+/* ---------- استقبال تغييرات الجهاز الثاني ---------- */
 function syncBusy(remote){
   const a = document.activeElement;
-  if(a && a.tagName==='INPUT' && a.type==='text' && a.closest('.doc-card') && (Date.now() - (sync.lastTyped||0)) < 4000) return true;
+  if(a && a.tagName==='INPUT' && a.type==='text' && a.closest('.doc-card') && (Date.now() - (sync.lastTyped||0)) < 4000) return true; // يكتب اسم هسه
   if(document.querySelector('.cropper-wrap')){
+    // محرر القص مفتوح: تحديثات الخانات (وجه/ظهر/اسم) تنطبق مباشرة بدون ما تمس المحرر المفتوح.
+    // ننتظر فقط إذا تغيّرت قائمة المستمسكات نفسها (إضافة/حذف/ترتيب) لأن هذا يعيد رسم كل البطاقات.
     const R = remoteSnapshot(remote);
     const same = R.order.length === documents.length && R.order.every((id,i)=>documents[i] && documents[i].id===id);
     if(!same && !sync.deferToast){ sync.deferToast = true; syncToast('⏳ وصل تحديث من الجهاز الثاني، يظهر بعد ما تسكّر القص'); setTimeout(()=>{ sync.deferToast = false; }, 6000); }
@@ -777,6 +758,8 @@ function settleRemote(){
   sync.applyChain = sync.applyChain.then(()=>applyRemote(v, 0)).catch(e=>console.error(e));
 }
 
+/* تطبيق تغييرات الجهاز الثاني على الشاشة بدون إعادة رسم كل شي:
+   نغيّر فقط الخانة اللي تغيّرت، فمحرر القص المفتوح بخانة ثانية يبقى شغال. */
 function slotKey(d, side){ return sideHash(d[side]) + '|' + sideHash(d.pending && d.pending[side]); }
 function copyDocInto(od, nd){
   od.name = nd.name; od.front = nd.front; od.back = nd.back;
@@ -809,6 +792,9 @@ function applyDocsIncremental(newDocs){
   updateGenerateButtonState();
 }
 
+/* دمج ثلاثي: (آخر حالة متفق عليها) + (حالتي) + (حالة الجهاز الثاني)
+   كل حقل (الاسم / وجه / ظهر / قبل-القص) يُدمج لحاله: اللي ما غيّرته أنا ياخذ نسخة الجهاز الثاني،
+   واللي غيّرته أنا يبقى مالتي. هيج ما يضيع الظهر لو الوجه انقص بنفس الوقت. */
 async function applyRemote(remote, attempt){
   const ref = sync.db.ref('sessions/'+sync.code);
   const R = remoteSnapshot(remote), B = sync.base || emptySnap(), L = localSnapshot();
@@ -817,18 +803,21 @@ async function applyRemote(remote, attempt){
 
   if(snapSig(R) === snapSig(L)){ sync.base = cloneSnap(R); sync.pushedHashes = rKnown; return; }
 
+  // 1) أي مستمسكات تبقى
   const sameDoc = (a,b)=> a && b && SYNC_FIELDS.every(k=>a[k]===b[k]);
   const survivors = new Set();
   for(const id of new Set([...L.order, ...R.order])){
     const l = L.docs[id], r = R.docs[id], b = B.docs[id];
     if(l && r) survivors.add(id);
-    else if(l && !r){ if(!b || !sameDoc(l,b)) survivors.add(id); }
-    else if(!l && r){ if(!b) survivors.add(id); }
+    else if(l && !r){ if(!b || !sameDoc(l,b)) survivors.add(id); }   // جديد عندي، أو انحذف هناك وأنا عدّلت عليه
+    else if(!l && r){ if(!b) survivors.add(id); }                      // جديد من الجهاز الثاني (إذا أنا حذفته يبقى محذوف)
   }
+  // 2) الترتيب
   const useLocalOrder = L.order.join(',') !== B.order.join(',');
   const final = [];
   for(const id of (useLocalOrder ? L.order : R.order)) if(survivors.has(id) && !final.includes(id)) final.push(id);
   for(const id of [...L.order, ...R.order]) if(survivors.has(id) && !final.includes(id)) final.push(id);
+  // 3) دمج الحقول
   const merged = {};
   for(const id of final){
     const l = L.docs[id], r = R.docs[id], b = B.docs[id], out = {};
@@ -844,6 +833,7 @@ async function applyRemote(remote, attempt){
   }
   const mergedSnap = { order: final, docs: merged };
 
+  // 4) بناء المستمسكات (نجيب الصور اللي ناقصة من السحابة)
   const byId = new Map(documents.map(d=>[d.id,d]));
   const newDocs = [], known = {};
   let failed = false;
@@ -865,7 +855,7 @@ async function applyRemote(remote, attempt){
     }
     newDocs.push(doc);
   }
-  if(failed && attempt < 3){
+  if(failed && attempt < 3){ // الصورة ما وصلت بعد: نعيد المحاولة بدل ما نضيّع شي
     sync.pendingRemote = remote;
     clearTimeout(sync.retry); sync.retry = setTimeout(()=>{ const v = sync.pendingRemote; if(!v) return; sync.pendingRemote = null; sync.applyChain = sync.applyChain.then(()=>applyRemote(v, attempt+1)).catch(e=>console.error(e)); }, 2000);
     return;
@@ -878,9 +868,10 @@ async function applyRemote(remote, attempt){
   }
   sync.pushedHashes = known;
   sync.base = cloneSnap(R);
-  if(snapSig(mergedSnap) !== snapSig(R)) scheduleSync();
+  if(snapSig(mergedSnap) !== snapSig(R)) scheduleSync(); // عندي تعديلات لازم تنرفع
 }
 
+/* ---------- الجلسة: انضمام / مغادرة / مسح ---------- */
 function detachSync(){
   window.photoSync?.detach();
   try{
@@ -927,7 +918,7 @@ async function joinSession(code){
 
     let remote = (await base.child('meta').get()).val();
     if(remote && remote.updated && (Date.now() - remote.updated) > SYNC_MAX_AGE_MS){
-      await base.remove(); remote = null;
+      await base.remove(); remote = null;   // جلسة قديمة: نظّفها
     }
     localStorage.setItem('omer_sync_code', code);
     if(location.hash.includes('s=')) history.replaceState(null,'',location.pathname+location.search);
@@ -940,8 +931,9 @@ async function joinSession(code){
     sync.ready = true;
     window.photoSync?.attach(base);
 
-    if(snapSig(localSnapshot()) !== snapSig(sync.base || emptySnap())) pushState();
+    if(snapSig(localSnapshot()) !== snapSig(sync.base || emptySnap())) pushState(); // عندي مستمسكات ما موجودة بالسحابة
 
+    // الحضور (كم جهاز متصل)
     const pRef = base.child('presence/'+sync.clientId);
     pRef.set(true); pRef.onDisconnect().remove();
     base.child('presence').on('value', s=>{
@@ -950,6 +942,7 @@ async function joinSession(code){
       refreshSyncModal();
     });
 
+    // الاستماع لتغييرات الجهاز الثاني
     base.child('meta').on('value', s=>{
       const v = s.val();
       if(v === null){
@@ -972,6 +965,7 @@ async function joinSession(code){
   }
 }
 
+/* ---------- الواجهة ---------- */
 function refreshSyncModal(){
   const on = !!sync.code;
   document.getElementById('syncOffView').style.display = on ? 'none' : 'block';
@@ -1019,6 +1013,7 @@ function initSync(){
 
 /* ============================================================
    11) مكتبة الصور الجانبية (حفظ تلقائي + سحب وإفلات)
+       الصور تنحفظ داخل متصفح هذا الجهاز (IndexedDB) وتبقى حتى لو سكرت الموقع.
    ============================================================ */
 const TRAY_MAX = 80;
 const tray = { items:[], db:null, side:'right', open:true, drag:null };
@@ -1137,6 +1132,7 @@ function renderTray(){
   });
 }
 
+/* ---------- وضع صورة من المكتبة بخانة ---------- */
 async function placeTrayItem(item, docId, side){
   const doc = documents.find(d=>d.id===docId);
   if(!doc) return;
@@ -1161,10 +1157,11 @@ async function trayDropOnNew(item){
   await placeTrayItem(item, doc.id, 'front');
 }
 
+/* ---------- السحب والإفلات (يشتغل بالماوس واللمس) ---------- */
 function trayPointerDown(e, item){
   if(e.button !== undefined && e.button !== 0) return;
   if(e.target.closest('button')) return;
-  if(e.pointerType === 'touch' && !e.target.classList.contains('tray-handle')) return;
+  if(e.pointerType === 'touch' && !e.target.classList.contains('tray-handle')) return; // باللمس نسحب من ⠿ حتى يشتغل التمرير
   tray.drag = { item, sx:e.clientX, sy:e.clientY, started:false, ghost:null };
   e.preventDefault();
 }
@@ -1265,6 +1262,10 @@ async function verifyKeyLocally(key){
 function enterApp(){
   loginScreen.style.display = 'none';
   appContainer.style.display = 'block';
+  // نحمّل مكتبة القص الذكي بالذكاء الاصطناعي مرة وحدة فقط هنا،
+  // من لحظة فتح التطبيق، وتضل محفوظة بالذاكرة (bgRemovalReady)
+  // طول ما التطبيق مفتوح — يعني زر "قص تلقائي" ما يعيد تحميلها
+  // أبداً بعدين، حتى لو ضغطته مية مرة.
   initSync();
   warmUpBackgroundRemoval();
 }
@@ -1563,6 +1564,11 @@ function trimCanvasToContent(sourceCanvas) {
 
 /* ============================================================
    6) القص التلقائي بالذكاء الاصطناعي
+      — المكتبة تتحمّل مرة وحدة بس عند فتح التطبيق (warmUpBackgroundRemoval
+      تنستدعي بدالة enterApp)، وتضل بالذاكرة (bgRemovalReady) طول الجلسة،
+      فزر "قص تلقائي" ما يعيد تحميلها كل ضغطة — بس يستخدم النسخة المحمّلة
+      مسبقاً مباشرة. القص نفسه يصير من originalCanvas (كامل الدقة) حتى
+      ما تنخفض جودة الصورة.
    ============================================================ */
 function warmUpBackgroundRemoval(){
   if(bgRemovalReady) return bgRemovalReady;
@@ -1746,89 +1752,12 @@ function createCropper(file, onDone){
   actions.appendChild(cancelBtn);
   wrap.appendChild(actions);
 
-  const MAXDIM = 1600;
+  const MAXDIM = 1600; // فقط لعرض واجهة القص على الشاشة بسرعة — لا يُستخدم أبداً للقص النهائي
   let isProcessing = false;
-  let currentProcCanvas = null;
-  let originalCanvas = null;
-  let sourceDataURL = null;
+  let currentProcCanvas = null; // نسخة مصغّرة للعرض السريع وكشف الحواف فقط
+  let originalCanvas = null;    // الصورة الأصلية بكامل دقتها — يُقص منها الناتج النهائي دائماً
   let containerW, factor, containerH, corners, handles, poly, svg;
-
-  function makeOutput(canvasObj) {
-    return {
-      dataURL: canvasObj.toDataURL('image/jpeg', 0.95),
-      w: canvasObj.width,
-      h: canvasObj.height,
-      canvas: canvasObj,
-      sourceDataURL: sourceDataURL
-    };
-  }
-
-  function bindButtons() {
-    autoBtn.onclick = async () => {
-      if(isProcessing || !originalCanvas) return;
-      isProcessing = true;
-      autoBtn.textContent = '⚡ جاري القص...';
-      autoBtn.disabled = true;
-
-      const tempFile = await new Promise(res => originalCanvas.toBlob(blob => res(new File([blob], "img.jpg", {type:"image/jpeg"})), 'image/jpeg', 0.97));
-      const apiResult = await removeBgAutoCrop(tempFile);
-
-      autoBtn.textContent = '⚡ قص تلقائي سريع';
-      autoBtn.disabled = false;
-      isProcessing = false;
-
-      if(apiResult){
-        apiResult.sourceDataURL = sourceDataURL;
-        applyResultToCropper(apiResult);
-      } else {
-        alert('فشل القص التلقائي، حاول استخدام التحديد اليدوي.');
-      }
-    };
-
-    scannerBtn.onclick = async () => {
-      if(isProcessing || !originalCanvas) return;
-      isProcessing = true;
-      scannerBtn.textContent = '🖨️ جاري معالجة السكانر...';
-      scannerBtn.disabled = true;
-
-      try {
-        const tempFile = await new Promise(res => originalCanvas.toBlob(blob => res(new File([blob], "img.jpg", {type:"image/jpeg"})), 'image/jpeg', 0.97));
-        const scannerResult = await callScannerAPI(tempFile);
-
-        scannerBtn.textContent = '🖨️ سكانر احترافي';
-        scannerBtn.disabled = false;
-        isProcessing = false;
-
-        if(scannerResult){
-          scannerResult.sourceDataURL = sourceDataURL;
-          applyResultToCropper(scannerResult);
-        } else {
-          alert('فشلت معالجة السكانر، حاول مرة أخرى.');
-        }
-      } catch(err) {
-        alert('حدث خطأ أثناء الاتصال بخدمة السكانر.');
-        scannerBtn.textContent = '🖨️ سكانر احترافي';
-        scannerBtn.disabled = false;
-        isProcessing = false;
-      }
-    };
-
-    confirmBtn.onclick = () => {
-      if(!originalCanvas) return;
-      cropWithDisplayCorners(corners, (result) => {
-        onDone(result);
-      });
-    };
-
-    fullBtn.onclick = () => {
-      if(!originalCanvas) return;
-      const trimmed = trimCanvasToContent(originalCanvas);
-      onDone(makeOutput(trimmed));
-    };
-
-    cancelBtn.onclick = () => onDone(null);
-  }
-
+  
   function initCropperUI(){
     cropBox.innerHTML = '';
     const curW = currentProcCanvas.width;
@@ -1884,7 +1813,6 @@ function createCropper(file, onDone){
 
     render();
     setupHandlers();
-    bindButtons();
   }
 
   function render(){
@@ -1895,84 +1823,11 @@ function createCropper(file, onDone){
     poly.setAttribute('points', corners.map(c=>c.x+','+c.y).join(' '));
   }
 
-  const loupe = document.createElement('div');
-  loupe.className = 'cropper-loupe';
-  const loupeCanvas = document.createElement('canvas');
-  loupeCanvas.width = 264;
-  loupeCanvas.height = 264;
-  loupe.appendChild(loupeCanvas);
-  const loupeCtx = loupeCanvas.getContext('2d');
-  wrap.appendChild(loupe);
-
-  function updateLoupe(clientX, clientY, dispX, dispY){
-    if(!currentProcCanvas) return;
-    const zoom = 2.6;
-    const srcX = dispX * factor;
-    const srcY = dispY * factor;
-    const viewW = loupeCanvas.width / zoom;
-    const viewH = loupeCanvas.height / zoom;
-
-    loupeCtx.save();
-    loupeCtx.fillStyle = '#eef2f6';
-    loupeCtx.fillRect(0, 0, loupeCanvas.width, loupeCanvas.height);
-
-    const sx = srcX - viewW / 2;
-    const sy = srcY - viewH / 2;
-    loupeCtx.drawImage(
-      currentProcCanvas,
-      sx, sy, viewW, viewH,
-      0, 0, loupeCanvas.width, loupeCanvas.height
-    );
-
-    // Draw scaled polygon lines inside loupe
-    const centerLoupeX = loupeCanvas.width / 2;
-    const centerLoupeY = loupeCanvas.height / 2;
-    loupeCtx.strokeStyle = '#0F6E63';
-    loupeCtx.lineWidth = 3;
-    loupeCtx.beginPath();
-    corners.forEach((c, idx) => {
-      const lx = centerLoupeX + (c.x - dispX) * factor * zoom;
-      const ly = centerLoupeY + (c.y - dispY) * factor * zoom;
-      if(idx === 0) loupeCtx.moveTo(lx, ly);
-      else loupeCtx.lineTo(lx, ly);
-    });
-    loupeCtx.closePath();
-    loupeCtx.stroke();
-
-    // Crosshair lines
-    loupeCtx.strokeStyle = 'rgba(22,35,61,0.45)';
-    loupeCtx.lineWidth = 1.5;
-    loupeCtx.beginPath();
-    loupeCtx.moveTo(centerLoupeX - 18, centerLoupeY);
-    loupeCtx.lineTo(centerLoupeX + 18, centerLoupeY);
-    loupeCtx.moveTo(centerLoupeX, centerLoupeY - 18);
-    loupeCtx.lineTo(centerLoupeX, centerLoupeY + 18);
-    loupeCtx.stroke();
-    loupeCtx.restore();
-
-    let posX = clientX;
-    let posY = clientY;
-    if(clientY < 175){
-      loupe.style.transform = 'translate(-50%, 28px)';
-    } else {
-      loupe.style.transform = 'translate(-50%, calc(-100% - 22px))';
-    }
-    posX = Math.max(76, Math.min(window.innerWidth - 76, posX));
-    loupe.style.left = posX + 'px';
-    loupe.style.top = posY + 'px';
-    loupe.style.display = 'block';
-  }
-
-  function hideLoupe(){
-    loupe.style.display = 'none';
-  }
-
   function setupHandlers(){
     handles.forEach((h,i)=>{
       h.addEventListener('pointerdown', (e)=>{
         e.preventDefault();
         h.setPointerCapture(e.pointerId);
-        updateLoupe(e.clientX, e.clientY, corners[i].x, corners[i].y);
         const move = (ev)=>{
           const rect = cropBox.getBoundingClientRect();
           let x = ev.clientX-rect.left, y = ev.clientY-rect.top;
@@ -1980,23 +1835,21 @@ function createCropper(file, onDone){
           y = Math.max(0, Math.min(containerH, y));
           corners[i] = {x,y};
           render();
-          updateLoupe(ev.clientX, ev.clientY, x, y);
         };
         const up = (ev)=>{
-          hideLoupe();
           h.releasePointerCapture(e.pointerId);
           h.removeEventListener('pointermove', move);
           h.removeEventListener('pointerup', up);
-          h.removeEventListener('pointercancel', up);
         };
         h.addEventListener('pointermove', move);
         h.addEventListener('pointerup', up);
-        h.addEventListener('pointercancel', up);
       });
     });
   }
 
   function applyResultToCropper(result) {
+    // نتيجة السكانر تصير هي المصدر الأصلي الجديد بكامل دقتها،
+    // وما نسويلها أي تصغير هنا حتى ما تنخفض الجودة.
     const img = new Image();
     img.onload = () => {
       originalCanvas = document.createElement('canvas');
@@ -2018,6 +1871,9 @@ function createCropper(file, onDone){
   }
 
   function cropWithDisplayCorners(dispCorners, callback){
+    // نحول نقاط التحديد من مقاسات العرض المصغّر مباشرة إلى مقاسات
+    // الصورة الأصلية الكاملة، والقص نفسه يصير من originalCanvas
+    // (وليس من النسخة المصغّرة) حتى تطلع النتيجة بنفس دقة الصورة الأصلية.
     const origScale = originalCanvas.width / containerW;
     const srcCorners = dispCorners.map(c=>({x:c.x*origScale, y:c.y*origScale}));
     const wTop = Math.hypot(srcCorners[1].x-srcCorners[0].x, srcCorners[1].y-srcCorners[0].y);
@@ -2029,18 +1885,25 @@ function createCropper(file, onDone){
     const resultCanvas = warpPerspective(originalCanvas, srcCorners, outW, outH);
     const trimmed = trimCanvasToContent(resultCanvas);
 
-    callback(makeOutput(trimmed));
+    callback({
+      dataURL: trimmed.toDataURL('image/jpeg',0.95),
+      w: trimmed.width,
+      h: trimmed.height,
+      canvas: trimmed
+    });
   }
 
-  function loadSourceDataUrl(dataUrl) {
-    sourceDataURL = dataUrl;
+  const reader = new FileReader();
+  reader.onload = (e) => {
     const img = new Image();
     img.onload = () => {
+      // نحتفظ بالصورة الأصلية كاملة الدقة — هذي وحدها اللي راح يصير منها القص النهائي
       originalCanvas = document.createElement('canvas');
       originalCanvas.width = img.naturalWidth;
       originalCanvas.height = img.naturalHeight;
       originalCanvas.getContext('2d').drawImage(img, 0, 0);
 
+      // نسخة مصغّرة فقط لعرض واجهة القص بسرعة وسلاسة على الشاشة
       const scale = Math.min(1, MAXDIM/Math.max(img.naturalWidth, img.naturalHeight));
       const procW = Math.round(img.naturalWidth*scale);
       const procH = Math.round(img.naturalHeight*scale);
@@ -2049,22 +1912,84 @@ function createCropper(file, onDone){
       currentProcCanvas.getContext('2d').drawImage(img,0,0,procW,procH);
 
       initCropperUI();
-    };
-    img.src = dataUrl;
-  }
 
-  if (typeof file === 'string') {
-    loadSourceDataUrl(file);
-  } else if (file && file.dataURL) {
-    loadSourceDataUrl(file.dataURL);
-  } else if (file) {
-    const reader = new FileReader();
-    reader.onload = (e) => loadSourceDataUrl(e.target.result);
-    reader.readAsDataURL(file);
-  }
+      autoBtn.onclick = async () => {
+        if(isProcessing) return;
+        isProcessing = true;
+        autoBtn.textContent = '⚡ جاري القص...';
+        autoBtn.disabled = true;
+
+        // نرسل الصورة الأصلية كاملة الدقة (مو النسخة المصغّرة) حتى
+        // تطلع نتيجة القص الذكي بنفس جودة الصورة الأصلية بالضبط.
+        const tempFile = await new Promise(res => originalCanvas.toBlob(blob => res(new File([blob], "img.jpg", {type:"image/jpeg"})), 'image/jpeg', 0.97));
+        const apiResult = await removeBgAutoCrop(tempFile);
+
+        autoBtn.textContent = '⚡ قص تلقائي سريع';
+        autoBtn.disabled = false;
+        isProcessing = false;
+
+        if(apiResult){
+          applyResultToCropper(apiResult);
+        } else {
+          alert('فشل القص التلقائي، حاول استخدام التحديد اليدوي.');
+        }
+      };
+
+      scannerBtn.onclick = async () => {
+        if(isProcessing) return;
+        isProcessing = true;
+        scannerBtn.textContent = '🖨️ جاري معالجة السكانر...';
+        scannerBtn.disabled = true;
+        
+        try {
+          // نرسل الصورة الأصلية كاملة الدقة لخدمة السكانر (مو النسخة المصغّرة)
+          // حتى تطلع النتيجة نفس دقة الصورة الأصلية بالضبط.
+          const tempFile = await new Promise(res => originalCanvas.toBlob(blob => res(new File([blob], "img.jpg", {type:"image/jpeg"})), 'image/jpeg', 0.97));
+          const scannerResult = await callScannerAPI(tempFile);
+          
+          scannerBtn.textContent = '🖨️ سكانر احترافي';
+          scannerBtn.disabled = false;
+          isProcessing = false;
+          
+          if(scannerResult){
+            applyResultToCropper(scannerResult);
+          } else {
+            alert('فشلت معالجة السكانر، حاول مرة أخرى.');
+          }
+        } catch(err) {
+          alert('حدث خطأ أثناء الاتصال بخدمة السكانر.');
+          scannerBtn.textContent = '🖨️ سكانر احترافي';
+          scannerBtn.disabled = false;
+          isProcessing = false;
+        }
+      };
+
+      confirmBtn.onclick = () => {
+        cropWithDisplayCorners(corners, (result) => {
+          onDone(result);
+        });
+      };
+
+      fullBtn.onclick = () => {
+        const trimmed = trimCanvasToContent(originalCanvas);
+        const result = {
+          dataURL: trimmed.toDataURL('image/jpeg',0.95),
+          w: trimmed.width,
+          h: trimmed.height,
+          canvas: trimmed
+        };
+        onDone(result);
+      };
+
+      cancelBtn.onclick = () => onDone(null);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
 
   return wrap;
 }
+
 /* ============================================================
    8) إدارة بطاقات المستمسكات بالواجهة (إضافة / ترتيب / حذف)
    ============================================================ */
@@ -2101,6 +2026,7 @@ function buildSlot(doc, side, labelText){
     input.onclick = function() { this.value = null; };
     input.addEventListener('change', async (e)=>{
       if(e.target.files && e.target.files[0]){
+        // نحفظ الصورة (قبل القص) داخل المستمسك حتى تتزامن مع الجهاز الثاني فوراً
         const pend = await fileToPending(e.target.files[0]);
         if(pend){
           doc.pending = doc.pending || {front:null, back:null};
@@ -2114,7 +2040,6 @@ function buildSlot(doc, side, labelText){
     });
     btn.appendChild(input);
     body.appendChild(btn);
-
   }
 
   function showCropper(file){
@@ -2169,8 +2094,7 @@ function buildSlot(doc, side, labelText){
         dataURL: trimmed.toDataURL('image/jpeg', 0.93),
         w: trimmed.width,
         h: trimmed.height,
-        canvas: trimmed,
-        sourceDataURL: doc[side].sourceDataURL || doc[side].dataURL
+        canvas: trimmed
       };
       showThumb();
       updateGenerateButtonState();
@@ -2188,8 +2112,7 @@ function buildSlot(doc, side, labelText){
         dataURL: trimmed.toDataURL('image/jpeg', 0.93),
         w: trimmed.width,
         h: trimmed.height,
-        canvas: trimmed,
-        sourceDataURL: doc[side].sourceDataURL || doc[side].dataURL
+        canvas: trimmed
       };
       showThumb();
       updateGenerateButtonState();
@@ -2213,29 +2136,6 @@ function buildSlot(doc, side, labelText){
     trayBtn.style.padding = '5px 8px';
     trayBtn.textContent = '🗂 حفظ بالمكتبة';
     trayBtn.onclick = () => trayAdd(doc[side], doc.name);
-
-    const reCropBtn = document.createElement('button');
-    reCropBtn.className = 'btn btn-ghost';
-    reCropBtn.style.fontSize = '12px';
-    reCropBtn.style.padding = '5px 8px';
-    reCropBtn.textContent = '✏️ تعديل';
-    reCropBtn.onclick = () => {
-      const prevResult = doc[side];
-      const srcToEdit = prevResult.sourceDataURL || prevResult.dataURL;
-      body.innerHTML = '';
-      const cropper = createCropper(srcToEdit, (result) => {
-        if(result){
-          if(!result.sourceDataURL) result.sourceDataURL = srcToEdit;
-          doc[side] = result;
-          trayAdd(result, doc.name);
-        } else {
-          doc[side] = prevResult;
-        }
-        showThumb();
-        updateGenerateButtonState();
-      });
-      body.appendChild(cropper);
-    };
 
     const editBtn = document.createElement('button');
     editBtn.className = 'btn btn-ghost';
@@ -2265,7 +2165,6 @@ function buildSlot(doc, side, labelText){
     actionsDiv.appendChild(rotateRightBtn);
     actionsDiv.appendChild(saveImgBtn);
     actionsDiv.appendChild(trayBtn);
-    actionsDiv.appendChild(reCropBtn);
     actionsDiv.appendChild(editBtn);
     actionsDiv.appendChild(deleteBtn);
     row.appendChild(actionsDiv);
@@ -2381,7 +2280,7 @@ function computeGrid(n){
    9) توليد صفحات الطباعة (شبكة / وجه-ظهر / A4 كاملة)
    ============================================================ */
 function buildPageCanvas(items, targetW){
-  const PW = 2480, PH = 3508;
+  const PW = 2480, PH = 3508; // A4 عند 300 DPI لطباعة أوضح
   const canvas = document.createElement('canvas');
   canvas.width = PW; canvas.height = PH;
   const ctx = canvas.getContext('2d');
@@ -2429,7 +2328,7 @@ function buildPageCanvas(items, targetW){
 }
 
 function buildFullPageCanvas(item){
-  const PW = 2480, PH = 3508;
+  const PW = 2480, PH = 3508; // A4 عند 300 DPI
   const canvas = document.createElement('canvas');
   canvas.width = PW; canvas.height = PH;
   const ctx = canvas.getContext('2d');
@@ -2466,7 +2365,7 @@ function drawFitted(ctx, imgCanvas, x, y, cellW, cellH){
 }
 
 function buildPairedPages(docsList){
-  const PW = 2480, PH = 3508;
+  const PW = 2480, PH = 3508; // A4 عند 300 DPI
   const marginX = 68, marginY = 60, gutterX = 28, gap = 20;
   const labelSpace = 0;
   const colW = (PW - marginX*2 - gutterX)/2;
@@ -2621,6 +2520,8 @@ async function doPrint(){
     img.src = p.canvas.toDataURL('image/jpeg',0.97);
     page.appendChild(img);
     area.appendChild(page);
+    // نستنى كل صورة لين تخلص تحميلها فعلياً بالصفحة، لأن قبل هذا التعديل
+    // كان window.print() ينفتح قبل ما ترسم الصور فتطلع الورقة بيضاء.
     loadPromises.push(
       img.decode ? img.decode().catch(()=>{}) :
       new Promise(res => { img.onload = res; img.onerror = res; })
@@ -2879,6 +2780,7 @@ async function doDownloadPDF(){
     await downloadBlob(pdf.output('blob'), 'photos.pdf', 'application/pdf', '.pdf');
   };
 
+  /* ---------- مزامنة الصورة الشخصية بين الأجهزة ---------- */
   const SHARED = ['bg','paper','w','h','gap','count','zoom','tilt','rot','ox','oy','bright','contrast','sharp'];
   const link = { base:null, timer:0, retry:0, chain:Promise.resolve(), sig:'', cloud:{o:0,c:0}, latest:null };
 
@@ -2888,7 +2790,7 @@ async function doDownloadPDF(){
     const c = document.createElement('canvas');
     c.width = Math.round(src.width*k); c.height = Math.round(src.height*k);
     c.getContext('2d').drawImage(src,0,0,c.width,c.height);
-    return c.toDataURL('image/webp',0.92);
+    return c.toDataURL('image/webp',0.92); // المتصفح اللي ما يدعم webp يرجعها png، والشفافية تبقى بالحالتين
   }
   function showBgState(){
     $('phColors').style.display = st.cutout ? 'flex' : 'none';
@@ -2933,7 +2835,7 @@ async function doDownloadPDF(){
     link.latest = null;
     const isNew = !st.origData || st.origData.h !== v.o;
     const cutChanged = (st.cutData ? st.cutData.h : 0) !== v.c;
-    if(link.timer && !isNew && !cutChanged) return;
+    if(link.timer && !isNew && !cutChanged) return; // عندي تعديل أحدث بعده ما انرفع
     const job = st.job;
     try{
       const orig = isNew ? await fetchImage(base, 'ph_o') : null;
@@ -2967,7 +2869,7 @@ async function doDownloadPDF(){
       base.child('photo').on('value', snap=>{
         const v = snap.val(), wasFirst = first;
         first = false;
-        if(!v){ if(wasFirst) scheduleShare(); return; }
+        if(!v){ if(wasFirst) scheduleShare(); return; } // ماكو صورة بالسحابة: أرسل صورتي
         if(v.by === sync.clientId) return;
         link.latest = v; queueReceive();
       });
